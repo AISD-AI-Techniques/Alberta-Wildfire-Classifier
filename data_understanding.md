@@ -173,6 +173,38 @@ These are **candidate fields identified from the data dictionary**, not the fina
 | Suppression start | `fire_fighting_start_date` | Defines the selected prediction point. |
 | Suppression start | `fire_fighting_start_size` | Represents wildfire size when intervention begins. |
 
+### Selected attribute type record
+
+Source: saved `dataset_prediction.info()` and `dataset_prediction.dtypes` outputs in `notebooks/data_understanding.ipynb`. The selected dataset contains **27,828 rows and 24 attributes**, including the target: **1 int64, 7 float64, and 16 object** columns. Attribute names below match the notebook exactly. Semantic types describe the meaning of the values; pandas dtypes describe their current storage. Date fields are currently stored as `object` and have not yet been parsed as datetime values.
+
+| Attribute | Role | Semantic attribute type | Observed pandas dtype from notebook |
+|---|---|---|---|
+| `YEAR` | Candidate predictor | Numerical, discrete (calendar year) | `int64` |
+| `FIRE_NUMBER` | Identifier; source for `forest_area` | Identifier / nominal text | `object` |
+| `FIRE_ORIGIN` | Candidate predictor | Categorical, nominal | `object` |
+| `DETECTION_AGENT_TYPE` | Candidate predictor | Categorical, nominal | `object` |
+| `DISCOVERED_DATE` | Temporal source | Temporal, datetime | `object` |
+| `DISCOVERED_SIZE` | Candidate predictor | Numerical, continuous (ha) | `float64` |
+| `REPORTED_DATE` | Temporal source | Temporal, datetime | `object` |
+| `DISPATCHED_RESOURCE` | Candidate predictor | Categorical, nominal | `object` |
+| `DISPATCH_DATE` | Temporal source | Temporal, datetime | `object` |
+| `ASSESSMENT_DATETIME` | Temporal source | Temporal, datetime | `object` |
+| `ASSESSMENT_HECTARES` | Candidate predictor | Numerical, continuous (ha) | `float64` |
+| `FIRE_SPREAD_RATE` | Candidate predictor | Numerical, continuous | `float64` |
+| `FIRE_TYPE` | Candidate predictor | Categorical, nominal | `object` |
+| `FIRE_POSITION_ON_SLOPE` | Candidate predictor | Categorical; ordering to verify | `object` |
+| `WEATHER_CONDITIONS_OVER_FIRE` | Candidate predictor | Categorical, nominal | `object` |
+| `TEMPERATURE` | Candidate predictor | Numerical, continuous | `float64` |
+| `RELATIVE_HUMIDITY` | Candidate predictor | Numerical, continuous (%) | `float64` |
+| `WIND_DIRECTION` | Candidate predictor | Categorical, nominal (compass direction labels) | `object` |
+| `WIND_SPEED` | Candidate predictor | Numerical, continuous | `float64` |
+| `FUEL_TYPE` | Candidate predictor | Categorical, nominal | `object` |
+| `INITIAL_ACTION_BY` | Candidate predictor | Categorical, nominal | `object` |
+| `FIRE_FIGHTING_START_DATE` | Prediction time / temporal source | Temporal, datetime | `object` |
+| `FIRE_FIGHTING_START_SIZE` | Candidate predictor | Numerical, continuous (ha) | `float64` |
+| `SIZE_CLASS` | Target | Categorical, ordinal (A < B < C < D < E) | `object` |
+`FOREST_AREA` is a proposed derived categorical (nominal) attribute, rather than a selected raw column. Record its dtype after derivation in Data Preparation. `SIZE_CLASS` has an inherent size ordering (A < B < C < D < E), but its current `object` dtype does not encode that order.
+
 ### Potential engineered information identified during description
 
 These are ideas to investigate later in Data Preparation:
