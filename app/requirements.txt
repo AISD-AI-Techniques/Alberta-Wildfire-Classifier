@@ -1,0 +1,8 @@
+# Packages needed to run the dashboard only (see ../requirements.txt for the full project)
+# scikit-learn must match the version that saved models/large_fire_model.joblib
+scikit-learn==1.9.1
+joblib==1.6.0
+numpy==2.5.2
+pandas==3.0.3
+plotly==7.1.0
+streamlit==1.65.0

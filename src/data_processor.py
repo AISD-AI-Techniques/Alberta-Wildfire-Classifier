@@ -29,6 +29,36 @@ class DataProcessor:
             text[bad].unique()[:5].tolist())
         return parsed
 
+    def clean_data(self, data):
+        """Fix bad values and handle missing data in the essential features."""
+        data = data.copy()
+        text_cols = ["INITIAL_ACTION_BY", "FUEL_TYPE", "FIRE_TYPE", "GENERAL_CAUSE", "WIND_DIRECTION"]
+        num_cols = ["FIRE_SPREAD_RATE", "RELATIVE_HUMIDITY", "TEMPERATURE", "WIND_SPEED"]
+
+        # 1. Strip stray spaces in text (' S' -> 'S', '   Surface' -> 'Surface'); blank text -> missing
+        for col in text_cols:
+            data[col] = data[col].astype("string").str.strip().replace("", pd.NA)
+
+        # 2. Make sure weather columns are numbers
+        for col in num_cols:
+            data[col] = pd.to_numeric(data[col], errors="coerce")
+
+        # 3. Impossible values -> missing
+        data.loc[data["FIRE_SPREAD_RATE"] < 0, "FIRE_SPREAD_RATE"] = np.nan                     # -1 is not a spread rate
+        data.loc[data["TEMPERATURE"] > 45, "TEMPERATURE"] = np.nan                              # above Alberta's record high
+        data.loc[data["HRS_START_TO_REPORT"] > 24 * 365, "HRS_START_TO_REPORT"] = np.nan        # over a year apart = date typo
+
+        # 4. Flag fires with no weather recorded (almost all tiny fires out before assessment, so the gap is a signal)
+        data["WEATHER_MISSING"] = data["RELATIVE_HUMIDITY"].isna().astype(int)
+
+        # 5. Missing text -> its own "Missing" category instead of guessing the most common value
+        data[text_cols] = data[text_cols].fillna("Missing")
+
+        # Numeric gaps are left as NaN on purpose: the model pipeline fills them using the training data only
+        print("Missing values left after cleaning (filled later in the model pipeline):")
+        print(data.isna().sum()[lambda s: s > 0])
+        return data
+
     def process_data(self):
         # 1. Parse both columns with the same function
         start = self._parse_dates("FIRE_START_DATE")
@@ -46,14 +76,14 @@ class DataProcessor:
         for col in ["FIRE_START_DATE", "REPORTED_DATE"]:
             print(f"{col}: {self.df[col].dtype}, still missing {self.df[col].isna().sum()}")
 
-        self.df["FIRE_START_DATE"]
-        essential_features = self.df[['ASSESSMENT_HECTARES','FIRE_SPREAD_RATE','RELATIVE_HUMIDITY','LATITUDE', 'LONGITUDE','TEMPERATURE','INITIAL_ACTION_BY', 'WIND_SPEED', 'FUEL_TYPE', 'FIRE_TYPE', 'GENERAL_CAUSE','WIND_DIRECTION','FIRE_START_DATE','REPORTED_DATE','FIRE_NUMBER']]
-        essential_features["LOG_ASSESS_HA"] = np.log10(self.df["ASSESSMENT_HECTARES"])                         
+        essential_features = self.df[['ASSESSMENT_HECTARES','FIRE_SPREAD_RATE','RELATIVE_HUMIDITY','LATITUDE', 'LONGITUDE','TEMPERATURE','INITIAL_ACTION_BY', 'WIND_SPEED', 'FUEL_TYPE', 'FIRE_TYPE', 'GENERAL_CAUSE','WIND_DIRECTION','FIRE_START_DATE','REPORTED_DATE','FIRE_NUMBER']].copy()
+        essential_features["LOG_ASSESS_HA"] = np.log10(self.df["ASSESSMENT_HECTARES"])
         essential_features["DAY_OF_YEAR"] = self.df["FIRE_START_DATE"].fillna(essential_features["REPORTED_DATE"]).dt.dayofyear
         essential_features["HRS_START_TO_REPORT"] = (self.df["REPORTED_DATE"] - self.df["FIRE_START_DATE"]).dt.total_seconds() / 3600
-        essential_features["FOREST_AREA"] = self.df["FIRE_NUMBER"].str[0]                                      
-        essential_features["IS_LARGE"] = self.df["SIZE_CLASS"].isin(["D", "E"]).astype(int) 
+        essential_features["FOREST_AREA"] = self.df["FIRE_NUMBER"].str[0]
+        essential_features["IS_LARGE"] = self.df["SIZE_CLASS"].isin(["D", "E"]).astype(int)
 
+        essential_features = self.clean_data(essential_features)
         essential_features.to_csv('../data/processed/processed_data.csv', index=False)
         
         print(essential_features)
