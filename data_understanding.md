@@ -145,7 +145,7 @@ Examples:
 
 ### Preliminary candidate attributes available by the prediction point
 
-These are **candidate fields identified from the data dictionary**, not the final model feature set. Final selection belongs to Data Preparation.
+The prediction point is **initial assessment** (`ASSESSMENT_DATETIME`). The candidate fields below are subject to final selection in Data Preparation. `DISCOVERED_SIZE` is excluded because it is 99.45% missing; `INITIAL_ACTION_BY`, `FIRE_FIGHTING_START_DATE`, and `FIRE_FIGHTING_START_SIZE` are excluded under this prediction boundary.
 
 | Stage | Attribute | Preliminary reason for interest |
 |---|---|---|
@@ -154,11 +154,10 @@ These are **candidate fields identified from the data dictionary**, not the fina
 | Location | `fire_origin` | Describes the type of land where the wildfire originated. |
 | Detection | `det_agent_type` | Detection method may influence how early the wildfire is discovered. |
 | Detection | `discovered_date` | Provides the discovery timestamp for temporal analysis. |
-| Detection | `discovered_size` | Represents wildfire size when first discovered. |
 | Reporting | `reported_date` | Supports analysis of discovery-to-report timing. |
 | Dispatch | `dispatched_resource` | Gives context about the first Alberta Wildfire resource sent. |
 | Dispatch | `dispatch_date` | Supports response-delay analysis. |
-| Assessment | `assessment_datetime` | Defines when the original assessment occurred. |
+| Assessment | `assessment_datetime` | Defines the prediction point: the initial assessment. |
 | Assessment | `assessment_hectares` | Represents wildfire size at assessment. |
 | Assessment | `fire_spread_rate` | Describes spread rate at initial assessment. |
 | Assessment | `fire_type` | Captures observed ground, surface, or crown fire behaviour. |
@@ -169,13 +168,10 @@ These are **candidate fields identified from the data dictionary**, not the fina
 | Assessment | `wind_direction` | Describes wind direction during assessment. |
 | Assessment | `wind_speed` | Wind may strongly influence fire spread. |
 | Assessment | `fuel_type` | Vegetation/fuel type may strongly affect fire behaviour. |
-| Suppression start | `initial_action_by` | Identifies who/resource type performs the first physical suppressive action. |
-| Suppression start | `fire_fighting_start_date` | Defines the selected prediction point. |
-| Suppression start | `fire_fighting_start_size` | Represents wildfire size when intervention begins. |
 
 ### Selected attribute type record
 
-Source: saved `dataset_prediction.info()` and `dataset_prediction.dtypes` outputs in `notebooks/data_understanding.ipynb`. The selected dataset contains **27,828 rows and 24 attributes**, including the target: **1 int64, 7 float64, and 16 object** columns. Attribute names below match the notebook exactly. Semantic types describe the meaning of the values; pandas dtypes describe their current storage. Date fields are currently stored as `object` and have not yet been parsed as datetime values.
+Source: the original `dataset_prediction.info()` and `dataset_prediction.dtypes` outputs in `notebooks/data_understanding.ipynb`, adjusted for the four agreed exclusions. The selected dataset contains **27,828 rows and 20 attributes**, including the target: **1 int64, 5 float64, and 14 object** columns. Attribute names below match the notebook exactly. Semantic types describe the meaning of the values; pandas dtypes describe their current storage. Date fields are currently stored as `object` and have not yet been parsed as datetime values.
 
 | Attribute | Role | Semantic attribute type | Observed pandas dtype from notebook |
 |---|---|---|---|
@@ -184,11 +180,10 @@ Source: saved `dataset_prediction.info()` and `dataset_prediction.dtypes` output
 | `FIRE_ORIGIN` | Candidate predictor | Categorical, nominal | `object` |
 | `DETECTION_AGENT_TYPE` | Candidate predictor | Categorical, nominal | `object` |
 | `DISCOVERED_DATE` | Temporal source | Temporal, datetime | `object` |
-| `DISCOVERED_SIZE` | Candidate predictor | Numerical, continuous (ha) | `float64` |
 | `REPORTED_DATE` | Temporal source | Temporal, datetime | `object` |
 | `DISPATCHED_RESOURCE` | Candidate predictor | Categorical, nominal | `object` |
 | `DISPATCH_DATE` | Temporal source | Temporal, datetime | `object` |
-| `ASSESSMENT_DATETIME` | Temporal source | Temporal, datetime | `object` |
+| `ASSESSMENT_DATETIME` | Prediction time / temporal source | Temporal, datetime | `object` |
 | `ASSESSMENT_HECTARES` | Candidate predictor | Numerical, continuous (ha) | `float64` |
 | `FIRE_SPREAD_RATE` | Candidate predictor | Numerical, continuous | `float64` |
 | `FIRE_TYPE` | Candidate predictor | Categorical, nominal | `object` |
@@ -199,9 +194,6 @@ Source: saved `dataset_prediction.info()` and `dataset_prediction.dtypes` output
 | `WIND_DIRECTION` | Candidate predictor | Categorical, nominal (compass direction labels) | `object` |
 | `WIND_SPEED` | Candidate predictor | Numerical, continuous | `float64` |
 | `FUEL_TYPE` | Candidate predictor | Categorical, nominal | `object` |
-| `INITIAL_ACTION_BY` | Candidate predictor | Categorical, nominal | `object` |
-| `FIRE_FIGHTING_START_DATE` | Prediction time / temporal source | Temporal, datetime | `object` |
-| `FIRE_FIGHTING_START_SIZE` | Candidate predictor | Numerical, continuous (ha) | `float64` |
 | `SIZE_CLASS` | Target | Categorical, ordinal (A < B < C < D < E) | `object` |
 `FOREST_AREA` is a proposed derived categorical (nominal) attribute, rather than a selected raw column. Record its dtype after derivation in Data Preparation. `SIZE_CLASS` has an inherent size ordering (A < B < C < D < E), but its current `object` dtype does not encode that order.
 
@@ -218,10 +210,6 @@ These are ideas to investigate later in Data Preparation:
 | `discovery_to_report_delay` | `reported_date - discovered_date` |
 | `report_to_dispatch_delay` | `dispatch_date - reported_date` |
 | `discovery_to_assessment_delay` | `assessment_datetime - discovered_date` |
-| `assessment_to_suppression_delay` | `fire_fighting_start_date - assessment_datetime` |
-| `discovery_to_suppression_delay` | `fire_fighting_start_date - discovered_date` |
-| `growth_discovery_to_assessment` | `assessment_hectares - discovered_size` |
-| `growth_assessment_to_suppression` | `fire_fighting_start_size - assessment_hectares` |
 
 ---
 
@@ -242,7 +230,7 @@ The following tasks remain:
 - inspect missing-value percentages;
 - separate categorical and numerical variables;
 - inspect unique values for important categorical fields;
-- examine wildfire sizes at discovery, assessment, and suppression start;
+- examine wildfire size at assessment;
 - examine important response-time distributions;
 - inspect temporal coverage by year/month;
 - perform focused EDA on variables most relevant to final size class.
@@ -250,11 +238,9 @@ The following tasks remain:
 ### Initial EDA questions
 
 - How imbalanced are classes A–E?
-- How strongly does `fire_fighting_start_size` differ across final size classes?
-- Does longer `assessment_to_suppression_delay` correspond to larger final classes?
+- How strongly does `assessment_hectares` differ across final size classes?
+- Does longer `discovery_to_assessment_delay` correspond to larger final classes?
 - Does higher `fire_spread_rate` correspond to larger final classes?
-- Which `initial_action_by` categories are associated with different outcomes?
-- How much does the fire typically grow from discovery → assessment → suppression start?
 - Are weather and fuel conditions meaningfully different across final size classes?
 
 ---
@@ -283,6 +269,7 @@ The following must be verified programmatically:
 |---|---|
 | `current_size` | Final burned area; direct leakage for `size_class`. |
 | BH / UC / TO / EX fields | Represent future suppression outcomes after the selected prediction point. |
+| `initial_action_by`, `fire_fighting_start_date`, `fire_fighting_start_size` | Excluded under the initial-assessment prediction boundary. |
 | `general_cause` | May be under investigation and updated later. |
 | `industry_identifier` | May depend on later cause investigation. |
 | `responsible_group` | May depend on later cause investigation. |
@@ -296,11 +283,10 @@ The following must be verified programmatically:
 | `assesment_resource` | May be too person/role-specific for the project scope. |
 | `ia_access` | Currently considered outside the chosen modeling scope. |
 
-### Important unresolved question
+### Confirmed exclusions
 
-`fire_fighting_start_size` is expected to be a very strong predictor because it measures the wildfire's size at the exact selected prediction point.
-
-It is **not automatically considered leakage**, because it is available at the chosen prediction time. However, its influence should be examined carefully during exploration and evaluation to understand how much of the model's performance depends on this single feature.
+- `DISCOVERED_SIZE`: 99.45% missing.
+- `INITIAL_ACTION_BY`, `FIRE_FIGHTING_START_DATE`, and `FIRE_FIGHTING_START_SIZE`: excluded because prediction is made at initial assessment, before the suppression-start stage.
 
 ### Data-quality status
 

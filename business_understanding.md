@@ -9,23 +9,21 @@
 
 ### Project objective
 
-The objective is to build a machine-learning application that predicts the **final size class of an Alberta wildfire (A–E)** using information available up to the moment when **physical wildfire suppression begins**.
+The objective is to build a machine-learning application that predicts the **final size class of an Alberta wildfire (A–E)** using information available up to the moment when **the initial assessment is made**.
 
 ### Business / operational question
 
-> **Using the information available when physical firefighting begins, can we predict the wildfire's final size class?**
+> **Using the information available at initial assessment, can we predict the wildfire's final size class?**
 
-The intent is to estimate the eventual severity category of a wildfire at the beginning of active suppression, before later suppression outcomes are known.
+The intent is to estimate the eventual severity category of a wildfire at initial assessment, before later suppression activity and outcomes are known.
 
 ### Prediction point
 
 The prediction point is the moment represented by:
 
-`fire_fighting_start_date`
+`assessment_datetime`
 
-This is when the initial-action resource begins physical suppression of the wildfire.
-
-The initial assessment is therefore treated as an earlier information stage rather than the prediction point itself.
+This is when the initial wildfire assessment is made. Information from subsequent physical suppression is excluded.
 
 ### Scope
 
@@ -45,7 +43,7 @@ The final product is expected to include:
 
 The project will be considered successful if it produces a usable and reproducible prediction application that:
 
-- makes predictions using only information available at or before physical suppression begins;
+- makes predictions using only information available at or before initial assessment;
 - avoids future-information leakage;
 - provides meaningful multiclass predictions for wildfire size classes A–E;
 - communicates model performance clearly;
@@ -76,15 +74,14 @@ The project currently has:
 
 ### Main risks
 
-1. **Data leakage** — fields recorded after physical suppression begins may reveal the eventual outcome.
+1. **Data leakage** — fields recorded after initial assessment may reveal the eventual outcome.
 2. **Timing integrity** — some historical values may have been corrected or finalized later and therefore may not truly have been available at prediction time.
 3. **Class imbalance** — final size classes may not be evenly represented.
-4. **Missing data** — important assessment or suppression-start variables may have substantial missingness.
-5. **Strong predictor dominance** — `fire_fighting_start_size` may dominate prediction because it already represents the wildfire's size at intervention. Its influence will need to be evaluated rather than automatically treated as leakage.
+4. **Missing data** — important assessment variables may have substantial missingness.
 
 ### Assumptions
 
-- The prediction is made immediately when physical suppression starts.
+- The prediction is made at initial assessment.
 - Information known at or before that point may be considered for modeling.
 - Information generated after that point is excluded.
 - Final feature inclusion will be decided only after Data Understanding and Data Preparation.
@@ -113,7 +110,7 @@ The target contains five final wildfire size classes:
 
 ### Prediction boundary
 
-Only information available **at or before the start of physical suppression** should be eligible for the model.
+Only information available **at or before initial assessment** should be eligible for the model.
 
 ```text
 Fire starts
@@ -122,12 +119,12 @@ Discovery
     ↓
 Reporting / dispatch
     ↓
-Initial assessment
+INITIAL ASSESSMENT   ← PREDICTION POINT
+──────────────────────────────────────────────────
     ↓
 Initial-action resource identified
     ↓
-PHYSICAL SUPPRESSION STARTS   ← PREDICTION POINT
-──────────────────────────────────────────────────
+Physical suppression starts
     ↓
 Further suppression activity
     ↓
@@ -171,7 +168,7 @@ The project will follow the six CRISP-DM phases, with one progress document per 
 
 - Prediction problem defined.
 - Target confirmed as `size_class`.
-- Prediction point revised from initial assessment to **start of physical suppression**.
+- Prediction point confirmed as **initial assessment** (`assessment_datetime`).
 - Initial scope and success criteria defined.
 - Preliminary dataset-field analysis started.
 - Full dataset profiling is still pending in the Data Understanding phase.
