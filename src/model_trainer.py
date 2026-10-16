@@ -2,12 +2,18 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")  # save plots to files only, never open a window while training
 import matplotlib.pyplot as plt
+import joblib
 from pathlib import Path
 
+from sklearn.pipeline import Pipeline
 from sklearn.model_selection import StratifiedKFold, cross_validate
-from sklearn.metrics import fbeta_score, classification_report, ConfusionMatrixDisplay
+from sklearn.metrics import (fbeta_score, accuracy_score, precision_recall_fscore_support, confusion_matrix,
+                             classification_report, ConfusionMatrixDisplay)
+from sklearn.inspection import permutation_importance
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+from data_processor import NUM_FEATURES, CAT_FEATURES, knn_preprocessor, tree_preprocessor
 
 MODELS_DIR = Path("../models")
 MODELS_DIR.mkdir(exist_ok=True)
@@ -67,12 +73,46 @@ def evaluate(method, model, X_test, y_test):
     disp.figure_.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(disp.figure_)
     print(f"Saved {path}")
+    return test_pred
+
+
+# Processed data in real units, used to bundle each model with its preprocessing for the dashboard
+df = pd.read_csv("../data/processed/processed_data.csv", parse_dates=["FIRE_START_DATE"])
+raw_is_train = df["FIRE_START_DATE"].dt.year <= 2021
+raw_X_train, raw_X_test = df.loc[raw_is_train, NUM_FEATURES + CAT_FEATURES], df.loc[~raw_is_train, NUM_FEATURES + CAT_FEATURES]
+raw_y_test = df.loc[~raw_is_train, TARGET]
+
+
+def save_model(method, file_stem, model, preprocessor, test_pred, params):
+    """Save models/size_class_<file_stem>.joblib: preprocessing + fitted model in one pipeline that takes
+    processed_data.csv columns, plus the test results the dashboard shows."""
+    # Fit the same preprocessing on the same training rows that produced the prepared CSV
+    pipeline = Pipeline([("prep", preprocessor.set_output(transform="pandas").fit(raw_X_train)), ("model", model)])
+    assert (pipeline.predict(raw_X_test) == test_pred).all(), "pipeline does not reproduce the trained model"
+
+    precision, recall, f1, _ = precision_recall_fscore_support(raw_y_test, test_pred, average="macro", zero_division=0)
+    metrics = {"Accuracy": accuracy_score(raw_y_test, test_pred),
+               "Precision (macro)": precision, "Recall (macro)": recall, "F1 (macro)": f1,
+               "F1 (weighted)": fbeta_score(raw_y_test, test_pred, beta=1, average="weighted")}
+
+    # Permutation importance on the original 16 features (works the same way for both models):
+    # how much macro F1 drops when one feature's values are shuffled
+    imp = permutation_importance(pipeline, raw_X_test, raw_y_test, scoring="f1_macro", n_repeats=3, random_state=0)
+    importance = pd.Series(imp.importances_mean, index=NUM_FEATURES + CAT_FEATURES).sort_values(ascending=False)
+
+    path = MODELS_DIR / f"size_class_{file_stem}.joblib"
+    joblib.dump({"name": method, "model": pipeline, "features": NUM_FEATURES + CAT_FEATURES,
+                 "classes": SIZE_CLASSES, "params": params, "metrics": metrics,
+                 "confusion_matrix": confusion_matrix(raw_y_test, test_pred, labels=SIZE_CLASSES),
+                 "importance": importance}, path)
+    print(f"Saved {path}")
 
 
 # Fit on all training years, then test once on 2022-2025
 knn_model = KNeighborsClassifier(n_neighbors=BEST_K, weights="distance", n_jobs=-1)
 knn_model.fit(X_train, y_train)
-evaluate("kNN", knn_model, X_test, y_test)
+knn_pred = evaluate("kNN", knn_model, X_test, y_test)
+save_model("kNN", "knn", knn_model, knn_preprocessor(), knn_pred, {"n_neighbors": int(BEST_K), "weights": "distance"})
 
 
 # ---------------- Decision tree ----------------
@@ -105,7 +145,9 @@ print(f"Best tree: max_depth={BEST_DEPTH}, min_samples_leaf={BEST_LEAF}")
 
 dt_model = DecisionTreeClassifier(max_depth=BEST_DEPTH, min_samples_leaf=BEST_LEAF, class_weight="balanced", random_state=0)
 dt_model.fit(X_train_DT, y_train_DT)
-evaluate("Decision tree", dt_model, X_test_DT, y_test_DT)
+dt_pred = evaluate("Decision tree", dt_model, X_test_DT, y_test_DT)
+save_model("Decision tree", "decision_tree", dt_model, tree_preprocessor(), dt_pred,
+           {"max_depth": BEST_DEPTH, "min_samples_leaf": BEST_LEAF, "class_weight": "balanced"})
 
 # Which features the tree relies on most
 importance = pd.Series(dt_model.feature_importances_, index=DT_FEATURES).sort_values()

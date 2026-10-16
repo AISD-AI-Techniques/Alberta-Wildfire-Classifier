@@ -1,5 +1,32 @@
 import pandas as pd
 import numpy as np
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import make_pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+
+NUM_FEATURES = ["LOG_ASSESS_HA", "FIRE_SPREAD_RATE", "RELATIVE_HUMIDITY", "TEMPERATURE", "WIND_SPEED",
+                "LATITUDE", "LONGITUDE", "DAY_OF_YEAR", "HRS_START_TO_REPORT", "WEATHER_MISSING"]
+CAT_FEATURES = ["INITIAL_ACTION_BY", "FUEL_TYPE", "FIRE_TYPE", "GENERAL_CAUSE", "WIND_DIRECTION", "FOREST_AREA"]
+
+
+def knn_preprocessor():
+    """kNN: fill number gaps with the training median, scale to mean 0 / std 1, one-hot encode text
+    (categories unseen in training become all zeros)."""
+    return ColumnTransformer([
+        ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), NUM_FEATURES),
+        ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CAT_FEATURES),
+    ])
+
+
+def tree_preprocessor():
+    """Decision tree: fill number gaps with the training median (no scaling), one code per text category
+    (unseen categories get -1), original column names kept so the tree stays readable."""
+    return ColumnTransformer([
+        ("num", SimpleImputer(strategy="median"), NUM_FEATURES),
+        ("cat", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1), CAT_FEATURES),
+    ], verbose_feature_names_out=False)
+
 
 class DataProcessor:
 
@@ -69,29 +96,18 @@ class DataProcessor:
         Returns X_train, X_test, y_train, y_test and the fitted preprocessor
         (reuse preprocessor.transform() on new fires before calling predict).
         """
-        from sklearn.compose import ColumnTransformer
-        from sklearn.pipeline import make_pipeline
-        from sklearn.impute import SimpleImputer
-        from sklearn.preprocessing import OneHotEncoder, StandardScaler
-
-        num_features = ["LOG_ASSESS_HA", "FIRE_SPREAD_RATE", "RELATIVE_HUMIDITY", "TEMPERATURE", "WIND_SPEED",
-                        "LATITUDE", "LONGITUDE", "DAY_OF_YEAR", "HRS_START_TO_REPORT", "WEATHER_MISSING"]
-        cat_features = ["INITIAL_ACTION_BY", "FUEL_TYPE", "FIRE_TYPE", "GENERAL_CAUSE", "WIND_DIRECTION", "FOREST_AREA"]
 
         # 1. Split by year so the test set is "future" fires (same split as the other models)
         start = pd.to_datetime(data["FIRE_START_DATE"])
         is_train = start.dt.year <= train_until_year
-        X = data[num_features + cat_features]
+        X = data[NUM_FEATURES + CAT_FEATURES]
         y = data[target]
         X_train, X_test = X[is_train], X[~is_train]
         y_train, y_test = y[is_train].to_numpy(), y[~is_train].to_numpy()
 
         # 2. Numbers: fill gaps with the training median, then scale to mean 0 / std 1
         #    Text: one-hot encode; categories unseen in training become all zeros
-        preprocessor = ColumnTransformer([
-            ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), num_features),
-            ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), cat_features),
-        ])
+        preprocessor = knn_preprocessor()
 
         # 3. Fit on training data only so nothing from the test years leaks in
         X_train = preprocessor.fit_transform(X_train)
@@ -119,18 +135,11 @@ class DataProcessor:
         Returns X_train, X_test, y_train, y_test and the fitted preprocessor
         (reuse preprocessor.transform() on new fires before calling predict).
         """
-        from sklearn.compose import ColumnTransformer
-        from sklearn.impute import SimpleImputer
-        from sklearn.preprocessing import OrdinalEncoder
-
-        num_features = ["LOG_ASSESS_HA", "FIRE_SPREAD_RATE", "RELATIVE_HUMIDITY", "TEMPERATURE", "WIND_SPEED",
-                        "LATITUDE", "LONGITUDE", "DAY_OF_YEAR", "HRS_START_TO_REPORT", "WEATHER_MISSING"]
-        cat_features = ["INITIAL_ACTION_BY", "FUEL_TYPE", "FIRE_TYPE", "GENERAL_CAUSE", "WIND_DIRECTION", "FOREST_AREA"]
 
         # 1. Split by year so the test set is "future" fires (same split as the other models)
         start = pd.to_datetime(data["FIRE_START_DATE"])
         is_train = start.dt.year <= train_until_year
-        X = data[num_features + cat_features]
+        X = data[NUM_FEATURES + CAT_FEATURES]
         y = data[target]
         X_train, X_test = X[is_train], X[~is_train]
         y_train, y_test = y[is_train].to_numpy(), y[~is_train].to_numpy()
@@ -138,10 +147,7 @@ class DataProcessor:
         # 2. Numbers: fill gaps with the training median, no scaling (WEATHER_MISSING already flags the gaps)
         #    Text: one code per category (0, 1, 2, ...) - keeps one column per feature so the tree stays readable;
         #    categories unseen in training get -1
-        preprocessor = ColumnTransformer([
-            ("num", SimpleImputer(strategy="median"), num_features),
-            ("cat", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1), cat_features),
-        ], verbose_feature_names_out=False)
+        preprocessor = tree_preprocessor()
 
         # 3. Fit on training data only so nothing from the test years leaks in
         X_train = preprocessor.fit_transform(X_train)
