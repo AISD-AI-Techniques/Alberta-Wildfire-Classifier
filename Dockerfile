@@ -1,8 +1,8 @@
-# Large Wildfire Predictor - Streamlit dashboard
+# Alberta Wildfire Prediction - Streamlit dashboard
 # Build: docker build -t wildfire-dashboard .
 # Run:   docker run --rm -p 5555:5555 wildfire-dashboard   -> http://localhost:5555
 #
-# models/large_fire_model.joblib is git-ignored: run src/model_trainer.py (or notebooks/Modeling.ipynb) first.
+# models/size_class_*.joblib are git-ignored: run src/model_trainer.py (from inside src/) first.
 
 FROM python:3.13-slim
 
@@ -20,8 +20,9 @@ RUN pip install -r app/requirements.txt
 
 # Only what the dashboard needs: code, the trained model and the processed data
 COPY src/predictor.py src/predictor.py
-COPY app/dashboard.py app/dashboard.py
-COPY models/large_fire_model.joblib models/large_fire_model.joblib
+COPY app/dashboard.py app/common.py app/
+COPY app/app_pages/ app/app_pages/
+COPY models/size_class_decision_tree.joblib models/size_class_knn.joblib models/
 COPY data/processed/processed_data.csv data/processed/processed_data.csv
 
 RUN useradd --create-home appuser && chown -R appuser /app
