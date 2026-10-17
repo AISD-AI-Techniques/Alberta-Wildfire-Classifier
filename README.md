@@ -52,7 +52,7 @@ cd src
 python -c "from data_processor import DataProcessor; DataProcessor().process_data()"
 ```
 
-This reads the raw CSV and writes `data/processed/processed_data.csv`. The processed file is already in the repository, so this step is only needed if the raw data or cleaning steps change.
+This reads the raw CSV and writes `data/processed/processed_data.csv`, then the model-ready `processed_data_kNN.csv` (scaled, one-hot encoded) and `processed_data_DT.csv` (ordinal encoded) that `model_trainer.py` reads. The processed files are already in the repository, so this step is only needed if the raw data or cleaning steps change.
 
 ### 2. Train the model
 The model files are not in git, so create them before using the predictor or dashboard. Run the script from inside `src/`:

@@ -191,5 +191,9 @@ class DataProcessor:
 
         essential_features = self.clean_data(essential_features)
         essential_features.to_csv('../data/processed/processed_data.csv', index=False)
-        
+
+        # Model-ready files read by model_trainer.py (both keep SIZE_CLASS and IS_LARGE, so the target only sets the return value)
+        self.prepare_knn_data(essential_features, target="SIZE_CLASS")
+        self.prepare_decision_tree_data(essential_features, target="SIZE_CLASS")
+
         print(essential_features)
