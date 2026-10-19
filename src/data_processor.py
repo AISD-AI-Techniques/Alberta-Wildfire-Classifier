@@ -1,3 +1,5 @@
+# Citation: parts of this file were first drafted with Claude (Anthropic) via Claude Code
+# (commit 23ae935) and then reviewed and edited by the team. Library docs used are cited inline.
 import pandas as pd
 import numpy as np
 from sklearn.compose import ColumnTransformer
@@ -10,6 +12,8 @@ NUM_FEATURES = ["LOG_ASSESS_HA", "FIRE_SPREAD_RATE", "RELATIVE_HUMIDITY", "TEMPE
 CAT_FEATURES = ["INITIAL_ACTION_BY", "FUEL_TYPE", "FIRE_TYPE", "GENERAL_CAUSE", "WIND_DIRECTION", "FOREST_AREA"]
 
 
+# ColumnTransformer / make_pipeline pattern from the scikit-learn docs:
+# https://scikit-learn.org/stable/modules/compose.html#columntransformer-for-heterogeneous-data
 def knn_preprocessor():
     """kNN: fill number gaps with the training median, scale to mean 0 / std 1, one-hot encode text
     (categories unseen in training become all zeros)."""
@@ -24,6 +28,7 @@ def tree_preprocessor():
     (unseen categories get -1), original column names kept so the tree stays readable."""
     return ColumnTransformer([
         ("num", SimpleImputer(strategy="median"), NUM_FEATURES),
+        # unknown_value option: https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.OrdinalEncoder.html
         ("cat", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1), CAT_FEATURES),
     ], verbose_feature_names_out=False)
 
@@ -44,6 +49,7 @@ class DataProcessor:
         """Convert one column with mixed date formats to datetime."""
         text = self.df[col].astype("string").str.strip().replace("", pd.NA)
         parsed = pd.Series(pd.NaT, index=self.df.index, dtype="datetime64[ns]")
+        # format= / errors="coerce": https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html
         for fmt in self.FORMATS:
             attempt = pd.to_datetime(text, format=fmt, errors="coerce")
             attempt = attempt.where(attempt.dt.year.between(2005, 2026))  # typo years -> missing
@@ -65,6 +71,7 @@ class DataProcessor:
             data[col] = data[col].astype("string").str.strip().replace("", pd.NA)
 
         # 2. Make sure weather columns are numbers
+        # Ref: https://pandas.pydata.org/docs/reference/api/pandas.to_numeric.html
         for col in num_cols:
             data[col] = pd.to_numeric(data[col], errors="coerce")
 

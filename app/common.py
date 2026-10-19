@@ -1,4 +1,6 @@
 """Shared data loading, models and constants for the dashboard pages."""
+# Citation: parts of this file were first drafted with Claude (Anthropic) via Claude Code
+# (commit 23ae935) and then reviewed and edited by the team. Library docs used are cited inline.
 import sys
 from pathlib import Path
 
@@ -32,6 +34,8 @@ LABELS = {"LOG_ASSESS_HA": "Assessment size (log10 ha)", "ASSESSMENT_HECTARES": 
           "YEAR": "Year"}
 
 
+# st.cache_data for data, st.cache_resource for models:
+# https://docs.streamlit.io/develop/concepts/architecture/caching
 @st.cache_data
 def load_data():
     df = pd.read_csv(DATA_PATH, parse_dates=["FIRE_START_DATE", "REPORTED_DATE"])

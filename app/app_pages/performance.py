@@ -17,6 +17,7 @@ st.caption(f"Comparison of machine learning models on the test dataset: {n_test:
 with st.container(border=True):
     st.subheader("Test metrics")
     table = pd.DataFrame({name: m.metrics for name, m in models.items()}).T.rename_axis("Model")
+    # Ref: https://pandas.pydata.org/docs/reference/api/pandas.io.formats.style.Styler.highlight_max.html
     st.dataframe(table.style.format("{:.3f}").highlight_max(color="rgba(46,111,216,0.25)"),
                  alt="Accuracy, precision, recall and F1 for each model on the test fires")
     st.caption("Macro averages weight the five size classes equally, so the rare D and E fires count as much as A. "
@@ -36,6 +37,7 @@ with left:
         cm = pd.DataFrame(model.confusion_matrix, index=SIZE_CLASSES, columns=SIZE_CLASSES)
         cells = cm.rename_axis("Actual").reset_index().melt("Actual", var_name="Predicted", value_name="Fires")
         cells["Share of actual"] = cells["Fires"] / cells.groupby("Actual")["Fires"].transform("sum")
+        # Heatmap with text labels, based on https://altair-viz.github.io/gallery/layered_heatmap_text.html
         base = alt.Chart(cells).encode(x=alt.X("Predicted:N", title="Predicted class", sort=SIZE_CLASSES,
                                                axis=alt.Axis(labelAngle=0, orient="bottom")),
                                        y=alt.Y("Actual:N", title="Actual class", sort=SIZE_CLASSES))
@@ -72,6 +74,7 @@ with st.container(border=True):
         "Correctly found (recall)": [cm.loc[c, c] / cm.loc[c].sum() for c in SIZE_CLASSES],
         "Right when predicted (precision)": [cm.loc[c, c] / cm[c].sum() if cm[c].sum() else 0 for c in SIZE_CLASSES],
     }).rename_axis("Size class")
+    # Ref: https://docs.streamlit.io/develop/api-reference/data/st.column_config/st.column_config.progresscolumn
     st.dataframe(per_class, alt=f"Recall and precision per size class for {method}",
                  column_config={"Correctly found (recall)": st.column_config.ProgressColumn(format="percent"),
                                 "Right when predicted (precision)": st.column_config.ProgressColumn(format="percent")})

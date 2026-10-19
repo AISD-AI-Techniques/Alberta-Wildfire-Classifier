@@ -12,6 +12,7 @@ st.info("This application uses historical Alberta wildfire data (2006 - 2025) to
         "size class using information available when physical suppression starts.", icon=":material/info:")
 
 with st.container(horizontal=True):
+    # Ref: https://docs.streamlit.io/develop/api-reference/data/st.metric
     st.metric("Wildfire records", f"{len(df):,}", border=True)
     st.metric("Model features", len(features), border=True)
     st.metric("Years covered", f"{df['YEAR'].min()} - {df['YEAR'].max()}", border=True)
@@ -31,6 +32,7 @@ with left:
             color=alt.Color("Size class:N", scale=alt.Scale(domain=SIZE_CLASSES, range=SIZE_COLORS), legend=None),
             tooltip=["Size class", "Size range", alt.Tooltip("Wildfires:Q", format=","),
                      alt.Tooltip("Share:Q", format=".1%")])
+        # Count labels on bars, based on https://altair-viz.github.io/gallery/bar_chart_with_labels.html
         labels = bars.mark_text(dy=-8).encode(text=alt.Text("Wildfires:Q", format=","), color=alt.value("gray"))
         st.altair_chart((bars + labels).properties(height=300), alt="Number of wildfires in each final size class")
 

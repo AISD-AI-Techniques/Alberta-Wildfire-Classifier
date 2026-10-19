@@ -17,6 +17,7 @@ with st.container(border=True):
     areas = c2.multiselect("Forest area", sorted(FOREST_AREAS), format_func=FOREST_AREAS.get, placeholder="All")
     fuels = c3.multiselect("Fuel type", options(df, "FUEL_TYPE"), placeholder="All")
     fire_types = c4.multiselect("Fire type", options(df, "FIRE_TYPE"), placeholder="All")
+    # Ref: https://docs.streamlit.io/develop/api-reference/widgets/st.pills
     classes = st.pills("Final size class", SIZE_CLASSES, selection_mode="multi", default=SIZE_CLASSES)
 
 data = df[df["YEAR"].between(*years) & df["SIZE_CLASS"].isin(classes)]
@@ -37,6 +38,7 @@ with left:
         st.subheader("Wildfire locations (coloured by final size class)")
         # Draw the rare large fires last so they sit on top of the many small ones
         points = data.sort_values("SIZE_CLASS")
+        # Ref: https://plotly.com/python/tile-scatter-maps/
         fig = px.scatter_map(points, lat="LATITUDE", lon="LONGITUDE", color="SIZE_CLASS",
                              category_orders={"SIZE_CLASS": SIZE_CLASSES},
                              color_discrete_map=dict(zip(SIZE_CLASSES, SIZE_COLORS)),
@@ -53,6 +55,7 @@ with right:
     with st.container(border=True):
         st.subheader("Wildfires by year")
         by_year = data.groupby(["YEAR", "SIZE_CLASS"]).size().reset_index(name="Wildfires")
+        # Stacked bar chart, based on https://altair-viz.github.io/gallery/stacked_bar_chart.html
         chart = alt.Chart(by_year).mark_bar().encode(
             x=alt.X("YEAR:O", title="Year", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y("Wildfires:Q", title="Number of wildfires"),
@@ -73,6 +76,7 @@ with left:
         values = data[["SIZE_CLASS", feature]].dropna()
         log = feature == "ASSESSMENT_HECTARES"
         values = values[values[feature] > 0] if log else values
+        # Box plot, based on https://altair-viz.github.io/gallery/boxplot.html
         chart = alt.Chart(values).mark_boxplot(size=40, outliers={"size": 6, "opacity": 0.3}).encode(
             x=alt.X("SIZE_CLASS:N", title="Final size class", sort=SIZE_CLASSES, axis=alt.Axis(labelAngle=0)),
             y=alt.Y(f"{feature}:Q", title=LABELS[feature] + (" - log scale" if log else ""),
@@ -91,6 +95,7 @@ with right:
         mix = data.groupby([category, "SIZE_CLASS"]).size().reset_index(name="Wildfires")
         mix["Share"] = mix["Wildfires"] / mix.groupby(category)["Wildfires"].transform("sum")
         order = data[category].value_counts().index.tolist()
+        # stack="normalize", based on https://altair-viz.github.io/gallery/normalized_stacked_bar_chart.html
         chart = alt.Chart(mix).mark_bar().encode(
             y=alt.Y(f"{category}:N", title=None, sort=order),
             x=alt.X("Wildfires:Q", stack="normalize", title="Share of wildfires", axis=alt.Axis(format="%")),

@@ -3,6 +3,11 @@
 # Run:   docker run --rm -p 5555:5555 wildfire-dashboard   -> http://localhost:5555
 #
 # models/size_class_*.joblib are git-ignored: run src/model_trainer.py (from inside src/) first.
+#
+# Citation: parts of this Dockerfile were first drafted with Claude (Anthropic) via Claude Code
+# (commit 23ae935) and then reviewed and edited by the team. Library docs used are cited inline.
+# Based on Streamlit's Docker guide: https://docs.streamlit.io/deploy/tutorials/docker
+# Co-authored by: Claude (Anthropic) <noreply@anthropic.com>
 
 FROM python:3.13-slim
 

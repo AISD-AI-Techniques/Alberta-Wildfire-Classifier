@@ -1,3 +1,5 @@
+# Citation: parts of this file were first drafted with Claude (Anthropic) via Claude Code
+# (commit 23ae935) and then reviewed and edited by the team. Library docs used are cited inline.
 import pandas as pd
 import numpy as np
 import joblib
@@ -45,6 +47,7 @@ class SizeClassPredictor:
     """Loads a saved size-class model (kNN or decision tree) and predicts the final size class A-E."""
 
     def __init__(self, method="Decision tree"):
+        # Loading with joblib: https://scikit-learn.org/stable/model_persistence.html
         bundle = joblib.load(MODELS_DIR / SIZE_CLASS_MODELS[method])
         self.name = bundle["name"]
         self.model = bundle["model"]          # preprocessing + classifier in one pipeline

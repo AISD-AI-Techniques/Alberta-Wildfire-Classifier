@@ -1,3 +1,5 @@
+# Citation: parts of this file were first drafted with Claude (Anthropic) via Claude Code
+# (commit 23ae935) and then reviewed and edited by the team. Library docs used are cited inline.
 from datetime import date, datetime, time
 
 import altair as alt
@@ -15,6 +17,7 @@ left, right = st.columns([3, 2])
 
 # ---------------------------------------------------------------- Inputs
 with left:
+    # Ref: https://docs.streamlit.io/develop/concepts/architecture/forms
     with st.form("fire_conditions", border=True):
         st.subheader("Wildfire conditions")
         method = st.segmented_control("Model", MODEL_NAMES, default=MODEL_NAMES[0], required=True)
@@ -54,6 +57,7 @@ with left:
 
 if submitted:
     start = datetime.combine(start_day, start_time)
+    # Keep the last input across reruns: https://docs.streamlit.io/develop/concepts/architecture/session-state
     st.session_state.prediction_input = (method, {
         "ASSESSMENT_HECTARES": hectares, "FIRE_SPREAD_RATE": spread,
         "TEMPERATURE": None if no_weather else temp,

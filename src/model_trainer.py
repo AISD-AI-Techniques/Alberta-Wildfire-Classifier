@@ -1,6 +1,9 @@
+# Citation: parts of this file were first drafted with Claude (Anthropic) via Claude Code
+# (commit 23ae935) and then reviewed and edited by the team. Library docs used are cited inline.
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")  # save plots to files only, never open a window while training
+# Ref: https://matplotlib.org/stable/users/explain/figure/backends.html
 import matplotlib.pyplot as plt
 import joblib
 from pathlib import Path
@@ -36,6 +39,8 @@ print(pd.DataFrame({"train": y_train.value_counts(normalize=True),
 
 # Pick the number of neighbours with 5-fold cross-validation on the training years.
 # Macro F1 averages the five classes equally, so the rare D and E fires count as much as A.
+# StratifiedKFold + cross_validate with several metrics, from the scikit-learn docs:
+# https://scikit-learn.org/stable/modules/cross_validation.html#the-cross-validate-function-and-multiple-metric-evaluation
 cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
 rows = []
 for k in [5, 15, 25, 51, 101]:
@@ -65,6 +70,7 @@ def evaluate(method, model, X_test, y_test):
     example.insert(0, "Actual", y_test[:5].to_numpy())
     print(example)
 
+    # Ref: https://scikit-learn.org/stable/modules/generated/sklearn.metrics.ConfusionMatrixDisplay.html
     disp = ConfusionMatrixDisplay.from_predictions(y_test, test_pred, labels=SIZE_CLASSES, cmap="Blues", colorbar=False)
     disp.ax_.set_title(f"{method} size class, 2022-2025 test fires")
     disp.ax_.set_xlabel("Predicted size class")
@@ -87,6 +93,7 @@ def save_model(method, file_stem, model, preprocessor, test_pred, params):
     """Save models/size_class_<file_stem>.joblib: preprocessing + fitted model in one pipeline that takes
     processed_data.csv columns, plus the test results the dashboard shows."""
     # Fit the same preprocessing on the same training rows that produced the prepared CSV
+    # set_output(transform="pandas"): https://scikit-learn.org/stable/auto_examples/miscellaneous/plot_set_output.html
     pipeline = Pipeline([("prep", preprocessor.set_output(transform="pandas").fit(raw_X_train)), ("model", model)])
     assert (pipeline.predict(raw_X_test) == test_pred).all(), "pipeline does not reproduce the trained model"
 
@@ -97,9 +104,11 @@ def save_model(method, file_stem, model, preprocessor, test_pred, params):
 
     # Permutation importance on the original 16 features (works the same way for both models):
     # how much macro F1 drops when one feature's values are shuffled
+    # Ref: https://scikit-learn.org/stable/modules/permutation_importance.html
     imp = permutation_importance(pipeline, raw_X_test, raw_y_test, scoring="f1_macro", n_repeats=3, random_state=0)
     importance = pd.Series(imp.importances_mean, index=NUM_FEATURES + CAT_FEATURES).sort_values(ascending=False)
 
+    # Saving with joblib: https://scikit-learn.org/stable/model_persistence.html
     path = MODELS_DIR / f"size_class_{file_stem}.joblib"
     joblib.dump({"name": method, "model": pipeline, "features": NUM_FEATURES + CAT_FEATURES,
                  "classes": SIZE_CLASSES, "params": params, "metrics": metrics,
@@ -161,6 +170,7 @@ plt.close(fig)
 print(f"Saved {MODELS_DIR / 'Decision_tree_feature_importance.png'}")
 
 # Top of the tree (first 3 levels) so the main splits are readable
+# Ref: https://scikit-learn.org/stable/modules/generated/sklearn.tree.plot_tree.html
 fig, ax = plt.subplots(figsize=(30, 9))
 plot_tree(dt_model, max_depth=3, feature_names=DT_FEATURES, class_names=list(dt_model.classes_),
           filled=True, impurity=False, proportion=True, fontsize=8, ax=ax)
