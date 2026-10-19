@@ -29,15 +29,15 @@ with left:
                                        step=0.5, help="Fire size when firefighting started")
             spread = st.number_input("Fire spread rate (m/min)", min_value=0.0, max_value=100.0, value=4.0, step=0.5)
             fire_type = st.selectbox("Fire type", options(df, "FIRE_TYPE"))
-            fuel = st.selectbox("Fuel type", options(df, "FUEL_TYPE"),
-                                index=options(df, "FUEL_TYPE").index("C2"),
+            fuels = options(df, "FUEL_TYPE")
+            fuel = st.selectbox("Fuel type", fuels, index=fuels.index("C2"),
                                 help="Canadian FBP fuel type, e.g. C2 = boreal spruce, O1a = matted grass")
         with c2:
             temp = st.number_input("Temperature (°C)", min_value=-40.0, max_value=45.0, value=27.0)
             humidity = st.number_input("Relative humidity (%)", min_value=0.0, max_value=100.0, value=30.0)
             wind = st.number_input("Wind speed (km/h)", min_value=0.0, max_value=90.0, value=18.0)
-            wind_dir = st.selectbox("Wind direction", options(df, "WIND_DIRECTION"),
-                                    index=options(df, "WIND_DIRECTION").index("SW"))
+            wind_dirs = options(df, "WIND_DIRECTION")
+            wind_dir = st.selectbox("Wind direction", wind_dirs, index=wind_dirs.index("SW"))
             no_weather = st.checkbox("Weather not recorded", help="Ignore the four weather inputs above")
             start_day = st.date_input("Fire start date", value=date(2025, 7, 15))
             start_time = st.time_input("Fire start time", value=time(15, 0))

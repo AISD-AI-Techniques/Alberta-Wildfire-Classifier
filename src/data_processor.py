@@ -40,8 +40,6 @@ class DataProcessor:
 
         self.df = pd.read_csv("../data/raw/fp-historical-wildfire-data-2006-2025.csv", low_memory=False, dtype={"FIRE_START_DATE": str, "REPORTED_DATE": str})
 
-
-
     def _parse_dates(self, col):
         """Convert one column with mixed date formats to datetime."""
         text = self.df[col].astype("string").str.strip().replace("", pd.NA)
@@ -53,7 +51,7 @@ class DataProcessor:
 
         bad = text.notna() & parsed.isna()
         print(f"{col}: empty in file {text.isna().sum()}, could not convert {bad.sum()}",
-            text[bad].unique()[:5].tolist())
+              text[bad].unique()[:5].tolist())
         return parsed
 
     def clean_data(self, data):
@@ -87,15 +85,8 @@ class DataProcessor:
         return data
 
     @staticmethod
-    def prepare_knn_data(data, target="IS_LARGE", train_until_year=2021):
-        """Turn the processed data into all-numeric, scaled arrays that kNN can use.
-
-        kNN measures distance between rows, so it cannot handle missing values or text,
-        and features with large ranges (e.g. DAY_OF_YEAR) would drown out small ones.
-        target is "IS_LARGE" (large or not) or "SIZE_CLASS" (A, B, C, D or E).
-        Returns X_train, X_test, y_train, y_test and the fitted preprocessor
-        (reuse preprocessor.transform() on new fires before calling predict).
-        """
+    def _prepare_model_data(data, preprocessor, file_name, label, target, train_until_year):
+        """Shared steps of prepare_knn_data and prepare_decision_tree_data."""
 
         # 1. Split by year so the test set is "future" fires (same split as the other models)
         start = pd.to_datetime(data["FIRE_START_DATE"])
@@ -105,24 +96,35 @@ class DataProcessor:
         X_train, X_test = X[is_train], X[~is_train]
         y_train, y_test = y[is_train].to_numpy(), y[~is_train].to_numpy()
 
-        # 2. Numbers: fill gaps with the training median, then scale to mean 0 / std 1
-        #    Text: one-hot encode; categories unseen in training become all zeros
-        preprocessor = knn_preprocessor()
-
-        # 3. Fit on training data only so nothing from the test years leaks in
+        # 2. Fit on training data only so nothing from the test years leaks in
         X_train = preprocessor.fit_transform(X_train)
         X_test = preprocessor.transform(X_test)
 
-        # 4. Save the prepared rows with readable column names, the target and which split each row is in
+        # 3. Save the prepared rows with readable column names, the targets and which split each row is in
         columns = preprocessor.get_feature_names_out()
-        knn_data = pd.concat([
+        model_data = pd.concat([
             pd.DataFrame(X_train, columns=columns).assign(**data.loc[is_train, ["SIZE_CLASS", "IS_LARGE"]].reset_index(drop=True), SPLIT="train"),
             pd.DataFrame(X_test, columns=columns).assign(**data.loc[~is_train, ["SIZE_CLASS", "IS_LARGE"]].reset_index(drop=True), SPLIT="test"),
         ], ignore_index=True)
-        knn_data.to_csv("../data/processed/processed_data_kNN.csv", index=False)
+        model_data.to_csv(f"../data/processed/{file_name}", index=False)
 
-        print(f"kNN data: train {X_train.shape}, test {X_test.shape}, target {target}")
+        print(f"{label} data: train {X_train.shape}, test {X_test.shape}, target {target}")
         return X_train, X_test, y_train, y_test, preprocessor
+
+    @staticmethod
+    def prepare_knn_data(data, target="IS_LARGE", train_until_year=2021):
+        """Turn the processed data into all-numeric, scaled arrays that kNN can use.
+
+        kNN measures distance between rows, so it cannot handle missing values or text,
+        and features with large ranges (e.g. DAY_OF_YEAR) would drown out small ones.
+        Numbers: fill gaps with the training median, then scale to mean 0 / std 1.
+        Text: one-hot encode; categories unseen in training become all zeros.
+        target is "IS_LARGE" (large or not) or "SIZE_CLASS" (A, B, C, D or E).
+        Returns X_train, X_test, y_train, y_test and the fitted preprocessor
+        (reuse preprocessor.transform() on new fires before calling predict).
+        """
+        return DataProcessor._prepare_model_data(data, knn_preprocessor(), "processed_data_kNN.csv", "kNN",
+                                                 target, train_until_year)
 
     @staticmethod
     def prepare_decision_tree_data(data, target="IS_LARGE", train_until_year=2021):
@@ -131,38 +133,15 @@ class DataProcessor:
         Trees split on one feature at a time, so scaling is not needed and the values stay
         in real units (a split reads "TEMPERATURE <= 24.5"). Text still has to become numbers,
         and missing values are filled so every row can follow a branch.
+        Numbers: fill gaps with the training median, no scaling (WEATHER_MISSING already flags the gaps).
+        Text: one code per category (0, 1, 2, ...) - keeps one column per feature so the tree stays readable;
+        categories unseen in training get -1.
         target is "IS_LARGE" (large or not) or "SIZE_CLASS" (A, B, C, D or E).
         Returns X_train, X_test, y_train, y_test and the fitted preprocessor
         (reuse preprocessor.transform() on new fires before calling predict).
         """
-
-        # 1. Split by year so the test set is "future" fires (same split as the other models)
-        start = pd.to_datetime(data["FIRE_START_DATE"])
-        is_train = start.dt.year <= train_until_year
-        X = data[NUM_FEATURES + CAT_FEATURES]
-        y = data[target]
-        X_train, X_test = X[is_train], X[~is_train]
-        y_train, y_test = y[is_train].to_numpy(), y[~is_train].to_numpy()
-
-        # 2. Numbers: fill gaps with the training median, no scaling (WEATHER_MISSING already flags the gaps)
-        #    Text: one code per category (0, 1, 2, ...) - keeps one column per feature so the tree stays readable;
-        #    categories unseen in training get -1
-        preprocessor = tree_preprocessor()
-
-        # 3. Fit on training data only so nothing from the test years leaks in
-        X_train = preprocessor.fit_transform(X_train)
-        X_test = preprocessor.transform(X_test)
-
-        # 4. Save the prepared rows with the original column names, the targets and which split each row is in
-        columns = preprocessor.get_feature_names_out()
-        tree_data = pd.concat([
-            pd.DataFrame(X_train, columns=columns).assign(**data.loc[is_train, ["SIZE_CLASS", "IS_LARGE"]].reset_index(drop=True), SPLIT="train"),
-            pd.DataFrame(X_test, columns=columns).assign(**data.loc[~is_train, ["SIZE_CLASS", "IS_LARGE"]].reset_index(drop=True), SPLIT="test"),
-        ], ignore_index=True)
-        tree_data.to_csv("../data/processed/processed_data_DT.csv", index=False)
-
-        print(f"Decision tree data: train {X_train.shape}, test {X_test.shape}, target {target}")
-        return X_train, X_test, y_train, y_test, preprocessor
+        return DataProcessor._prepare_model_data(data, tree_preprocessor(), "processed_data_DT.csv", "Decision tree",
+                                                 target, train_until_year)
 
     def process_data(self):
         # 1. Parse both columns with the same function
@@ -183,7 +162,7 @@ class DataProcessor:
 
         essential_features = self.df[['ASSESSMENT_HECTARES','FIRE_SPREAD_RATE','RELATIVE_HUMIDITY','LATITUDE', 'LONGITUDE','TEMPERATURE','INITIAL_ACTION_BY', 'WIND_SPEED', 'FUEL_TYPE', 'FIRE_TYPE', 'GENERAL_CAUSE','WIND_DIRECTION','FIRE_START_DATE','REPORTED_DATE','FIRE_NUMBER']].copy()
         essential_features["LOG_ASSESS_HA"] = np.log10(self.df["ASSESSMENT_HECTARES"])
-        essential_features["DAY_OF_YEAR"] = self.df["FIRE_START_DATE"].fillna(essential_features["REPORTED_DATE"]).dt.dayofyear
+        essential_features["DAY_OF_YEAR"] = self.df["FIRE_START_DATE"].dt.dayofyear  # already filled from REPORTED_DATE in step 3
         essential_features["HRS_START_TO_REPORT"] = (self.df["REPORTED_DATE"] - self.df["FIRE_START_DATE"]).dt.total_seconds() / 3600
         essential_features["FOREST_AREA"] = self.df["FIRE_NUMBER"].str[0]
         essential_features["SIZE_CLASS"] = self.df["SIZE_CLASS"].str.strip()
