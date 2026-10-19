@@ -37,8 +37,12 @@ The decision tree is better at the rare large classes because it can weight them
 | `app/requirements.txt` | Pinned packages for the dashboard and Docker image only |
 | `Dockerfile`, `.dockerignore` | Container image for the dashboard |
 
+
+> [!IMPORTANT]
+> Run commands from the project root unless noted.
+
 ## Getting started
-Requires Python 3.13. Run commands from the project root unless noted.
+Requires Python 3.13.
 
 ```bash
 pip install -r requirements.txt
