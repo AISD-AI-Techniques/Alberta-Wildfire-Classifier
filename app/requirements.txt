@@ -1,7 +1,7 @@
 # Packages needed to run the dashboard only (see ../requirements.txt for the full project)
 # scikit-learn must match the version that saved the models/size_class_*.joblib files
 scikit-learn==1.9.1
-joblib==1.6.0
+joblib==1.5.2
 numpy==2.5.2
 pandas==3.0.3
 plotly==7.1.0

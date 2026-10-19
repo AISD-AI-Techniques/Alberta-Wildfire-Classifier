@@ -1,3 +1,4 @@
+.venv
 .git
 .gitignore
 **/__pycache__
@@ -7,3 +8,8 @@ data/raw
 *.md
 Dockerfile
 .dockerignore
+.idea
+# Not used by the dashboard image (see the COPY lines in Dockerfile)
+models/large_fire_model.joblib
+data/processed/processed_data_kNN.csv
+data/processed/processed_data_DT.csv

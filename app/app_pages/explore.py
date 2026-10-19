@@ -71,8 +71,8 @@ with left:
                    "HRS_START_TO_REPORT", "DAY_OF_YEAR"]
         feature = st.selectbox("Feature", numeric, format_func=LABELS.get)
         values = data[["SIZE_CLASS", feature]].dropna()
-        values = values[values[feature] > 0] if feature == "ASSESSMENT_HECTARES" else values
         log = feature == "ASSESSMENT_HECTARES"
+        values = values[values[feature] > 0] if log else values
         chart = alt.Chart(values).mark_boxplot(size=40, outliers={"size": 6, "opacity": 0.3}).encode(
             x=alt.X("SIZE_CLASS:N", title="Final size class", sort=SIZE_CLASSES, axis=alt.Axis(labelAngle=0)),
             y=alt.Y(f"{feature}:Q", title=LABELS[feature] + (" - log scale" if log else ""),

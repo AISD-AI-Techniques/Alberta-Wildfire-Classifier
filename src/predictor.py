@@ -4,7 +4,6 @@ import joblib
 from pathlib import Path
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
-MODEL_PATH = MODELS_DIR / "large_fire_model.joblib"
 SIZE_CLASS_MODELS = {"Decision tree": "size_class_decision_tree.joblib", "kNN": "size_class_knn.joblib"}
 
 
@@ -40,34 +39,6 @@ def build_features(fire):
         row[col] = (fire.get(col) or "").strip() or "Missing"
 
     return pd.DataFrame([row])
-
-
-class Predictor:
-    """Loads the saved large-fire model and turns raw fire details into predictions."""
-
-    def __init__(self, model_path=MODEL_PATH):
-        bundle = joblib.load(model_path)
-        self.model = bundle["model"]
-        self.name = bundle["name"]
-        self.threshold = float(bundle["threshold"])
-        self.features = bundle["features"]
-
-    def build_features(self, fire):
-        """One model row from raw fire details (see build_features)."""
-        return build_features(fire)[self.features]
-
-    def predict_proba(self, X):
-        """Probability that each fire becomes large (size class D or E)."""
-        return self.model.predict_proba(X[self.features])[:, 1]
-
-    def predict(self, X):
-        """1 = large-fire alert, using the cut-off chosen during training."""
-        return (self.predict_proba(X) >= self.threshold).astype(int)
-
-    def predict_fire(self, fire):
-        """Predict a single fire from raw inputs; returns (probability, is_alert)."""
-        proba = float(self.predict_proba(self.build_features(fire))[0])
-        return proba, proba >= self.threshold
 
 
 class SizeClassPredictor:

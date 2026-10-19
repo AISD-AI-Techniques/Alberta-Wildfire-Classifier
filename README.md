@@ -27,10 +27,10 @@ The decision tree is better at the rare large classes because it can weight them
 | `data/processed/processed_data_kNN.csv`, `processed_data_DT.csv` | Model-ready data for kNN (scaled, one-hot) and the decision tree (ordinal codes, real units) |
 | `notebooks/Data_Understanding.ipynb` | Exploratory look at the raw data |
 | `notebooks/Data_Processing_Understanding.ipynb` | Date parsing, cleaning and missing-data decisions, explained step by step |
-| `notebooks/Modeling.ipynb` | Model comparison, cut-off choice, test results and feature importance |
+| `notebooks/KNN_Modeling.ipynb`, `notebooks/DT_Modeling.ipynb` | Model training, test results and feature importance |
 | `src/data_processor.py` | `DataProcessor`: parses dates, builds features, cleans the data and saves the processed CSV |
 | `src/model_trainer.py` | Trains the kNN and decision tree size-class models; saves them and their plots to `models/` |
-| `src/predictor.py` | `SizeClassPredictor`: loads a saved size-class model and predicts A-E from raw fire details (`Predictor` is the older large-fire model) |
+| `src/predictor.py` | `SizeClassPredictor`: loads a saved size-class model and predicts A-E from raw fire details |
 | `models/size_class_knn.joblib`, `size_class_decision_tree.joblib` | Trained pipelines with test metrics (git-ignored: create them with the trainer) |
 | `models/*.png` | Confusion matrices, feature importance and tree diagram from the trainer |
 | `app/dashboard.py`, `app/common.py`, `app/app_pages/` | Streamlit dashboard: entry point, shared loaders and the four pages |
@@ -52,7 +52,7 @@ cd src
 python -c "from data_processor import DataProcessor; DataProcessor().process_data()"
 ```
 
-This reads the raw CSV and writes `data/processed/processed_data.csv`. The processed file is already in the repository, so this step is only needed if the raw data or cleaning steps change.
+This reads the raw CSV and writes `data/processed/processed_data.csv`, then the model-ready `processed_data_kNN.csv` (scaled, one-hot encoded) and `processed_data_DT.csv` (ordinal encoded) that `model_trainer.py` reads. The processed files are already in the repository, so this step is only needed if the raw data or cleaning steps change.
 
 ### 2. Train the model
 The model files are not in git, so create them before using the predictor or dashboard. Run the script from inside `src/`:
