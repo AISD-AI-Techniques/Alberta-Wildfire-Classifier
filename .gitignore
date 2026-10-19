@@ -1,6 +1,5 @@
 .~lock*
 .ipynb_checkpoints/
 __pycache__/
-models/*.joblib
 .idea/
 .venv/
